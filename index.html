@@ -14,10 +14,10 @@
 :root{--ink:#1b1230;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#2b1d4e;font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;color:#fff;touch-action:none;overscroll-behavior:none}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
 #probe{position:fixed;top:0;left:0;padding-top:var(--sat);padding-bottom:var(--sab);visibility:hidden;pointer-events:none}
 .out{text-shadow:-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink),2px 2px 0 var(--ink),0 -2px 0 var(--ink),0 2px 0 var(--ink),-2px 0 0 var(--ink),2px 0 0 var(--ink),0 5px 0 var(--ink)}
-#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--sat) + 14px) 16px calc(var(--sab) + 16px);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#ui{position:fixed;left:0;right:0;top:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--satj,var(--sat)) + 14px) 16px calc(var(--sabj,var(--sab)) + 16px);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 #ui.hidden{display:none}
 #ui.dim{background:radial-gradient(circle at 50% 30%,rgba(60,40,110,.55),rgba(20,10,40,.82));backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fade .25s both}
 @keyframes fade{from{opacity:0}}
@@ -64,9 +64,9 @@ p,.sub{margin:0;text-align:center;font-weight:800}
 .list>*{animation:slideUp .5s cubic-bezier(.2,1.35,.4,1) both}
 .list>*:nth-child(2){animation-delay:.07s}.list>*:nth-child(3){animation-delay:.14s}.list>*:nth-child(4){animation-delay:.21s}.list>*:nth-child(5){animation-delay:.28s}.list>*:nth-child(6){animation-delay:.35s}.list>*:nth-child(7){animation-delay:.42s}
 @keyframes slideUp{from{opacity:0;transform:translateY(30px) scale(.9)}}
-#hudBtns{position:fixed;left:0;right:0;top:0;pointer-events:none}
-#pauseB{position:fixed;left:12px;top:calc(var(--sat) + 8px);width:46px;height:46px;padding:0;font-size:18px;pointer-events:auto;border-radius:14px}
-#giantB{position:fixed;right:14px;bottom:calc(var(--sab) + 14px);width:88px;height:88px;border-radius:50%;padding:0;border:3px solid var(--ink);pointer-events:auto;background:conic-gradient(#ffb21f calc(var(--p,0)*1%),#3a3358 0);box-shadow:0 6px 0 var(--ink);touch-action:none}
+#hudBtns{position:fixed;left:0;right:0;top:0;height:100%;pointer-events:none}
+#pauseB{position:absolute;left:12px;top:calc(var(--satj,var(--sat)) + 8px);width:46px;height:46px;padding:0;font-size:18px;pointer-events:auto;border-radius:14px}
+#giantB{position:absolute;right:14px;bottom:calc(var(--sabj,var(--sab)) + 14px);width:88px;height:88px;border-radius:50%;padding:0;border:3px solid var(--ink);pointer-events:auto;background:conic-gradient(#ffb21f calc(var(--p,0)*1%),#3a3358 0);box-shadow:0 6px 0 var(--ink);touch-action:none}
 #giantB .inner{position:absolute;inset:7px;border-radius:50%;border:3px solid var(--ink);background:linear-gradient(#7a74a8,#4b4670);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
 #giantB .gi{font-size:30px;filter:grayscale(1) brightness(1.3)}
 #giantB b{font-size:13px;font-weight:900;margin-top:2px;text-shadow:1px 1px 0 var(--ink),-1px 1px 0 var(--ink),1px -1px 0 var(--ink),-1px -1px 0 var(--ink),0 2px 0 var(--ink)}
@@ -92,15 +92,26 @@ const cv=document.getElementById('c'),X=cv.getContext('2d');
 const UI=document.getElementById('ui'),HUDB=document.getElementById('hudBtns'),GB=document.getElementById('giantB'),GP=document.getElementById('gPct');
 let W=0,H=0,DPR=1,F=1,K=1,HY=0,SAT=0,SAB=0;
 const HALF=5,L=30,D=10,CZ=0.9,MAXF=420,MAXE=260;
+const STANDALONE=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||(window.matchMedia&&matchMedia('(display-mode: fullscreen)').matches));
 function layout(){
-  W=innerWidth;H=innerHeight;DPR=Math.min(2,devicePixelRatio||1);
+  const vv=window.visualViewport;
+  W=innerWidth;H=Math.max(innerHeight,document.documentElement.clientHeight||0,vv?Math.round(vv.height):0);
+  // iOS home-screen apps with a translucent status bar report a viewport that is one status bar too short
+  if(STANDALONE&&screen&&Math.abs(screen.width-W)<2&&screen.height>H)H=screen.height;
+  for(const el of[cv,UI,HUDB]){el.style.height=H+'px';}
+  cv.style.width=W+'px';
+  DPR=Math.min(2,devicePixelRatio||1);
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);X.setTransform(DPR,0,0,DPR,0,0);
   const pr=getComputedStyle(document.getElementById('probe'));SAT=parseFloat(pr.paddingTop)||0;SAB=parseFloat(pr.paddingBottom)||0;
+  if(STANDALONE&&SAT<20&&H>=700&&H>W)SAT=Math.max(SAT,47);if(STANDALONE&&SAB<10&&H>=700&&H>W)SAB=Math.max(SAB,24);
+  document.documentElement.style.setProperty('--satj',SAT+'px');document.documentElement.style.setProperty('--sabj',SAB+'px');
   const bottom=H-SAB-H*0.085,top=SAT+H*0.29;
   K=(bottom-top)/(1/(D+.2)-1/(L+D+.5));HY=top-K/(L+D+.5);
   F=Math.min(W*0.98,H*0.6)*D/(HALF*2);
 }
-addEventListener('resize',layout);layout();
+addEventListener('resize',layout);addEventListener('orientationchange',()=>setTimeout(layout,200));addEventListener('pageshow',layout);
+if(window.visualViewport)visualViewport.addEventListener('resize',layout);
+layout();for(const t of[60,250,700,1500])setTimeout(layout,t);
 function P(x,z,y){const d=z-CAM.z+D,s=F/d;return[W/2+(x-CAM.x)*s,HY+K/d-(y||0)*s,s];}
 const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -199,19 +210,20 @@ function newRun(ch){
 const act=()=>Math.min(3,Math.floor((run.floor-1)/6));
 const hasR=id=>run.relics.includes(id);
 const cl=id=>run.cards[id]||0;
+const SIDE={shop:1,rest:1,treasure:1};
 function genOptions(){
-  const f=run.floor;
-  if(f%6===0)return['boss'];
-  if(f%6===1)return['battle'];
-  const pool=[['battle',40],['elite',f>2?18:0],['shop',16],['rest',f%6>=4?18:9],['treasure',8]];
-  const n=Math.random()<.35?3:2,out=[];
-  let guard=0;
-  while(out.length<n&&guard++<50){
-    let tot=pool.reduce((a,b)=>a+b[1],0),r=Math.random()*tot;
-    for(const [k,w] of pool){r-=w;if(r<=0){if(!out.includes(k)||(k==='battle'&&out.filter(x=>x==='battle').length<1))out.push(k);break;}}
-  }
-  if(!out.includes('battle')&&!out.includes('elite'))out[0]='battle';
-  return [...new Set(out)];
+  const f=run.floor,p=f%6;
+  const out=[p===0?'boss':'battle'];
+  if(p!==0&&p!==1&&f>2&&Math.random()<.55)out.push('elite');
+  const sideChance=f===1?0:p===0||p===5?.85:.5;
+  if(Math.random()<sideChance)out.push(pick(p>=4||p===0?['rest','rest','shop','treasure']:['shop','rest','treasure','shop']));
+  return out;
+}
+function finishSide(){            // optional stop done -> same floor, fights only
+  if(!run||run.sideFloor===run.floor)return;
+  run.sideFloor=run.floor;run.options=(run.options||[]).filter(o=>!SIDE[o]);
+  if(!run.options.length)run.options=[run.floor%6===0?'boss':'battle'];
+  run.shop=null;run.treasure=null;run.node=null;save();showMap();
 }
 let ST={};
 function computeStats(){
@@ -1403,7 +1415,7 @@ function showMenu(){
    '<button class="btn '+(run?'':'g big')+'" id="new">'+(run?'New run':'▶ PLAY')+'</button>'+
    '<div class="row"><button class="btn p" id="arm">🏛️ Armory</button><button class="btn y" id="chars">🎖️ Cannons</button></div>'+
    '<div class="stats"><span class="chip">💎 '+meta.gems+' gems</span><span class="chip">🏆 Best floor '+meta.best+'</span><span class="chip">🔁 '+meta.runs+' runs</span><span class="chip">👑 '+meta.wins+' wins</span><span class="chip">💀 '+meta.kills+' kills</span></div>'+
-   '<p class="small out">Hold & drag to aim and fire. Shoot through gates to multiply your mob. Smash the enemy fortress before their horde reaches your line.</p>',false);
+   '<p class="small out" style="opacity:.6">v5</p><p class="small out">Hold & drag to aim and fire. Shoot through gates to multiply your mob. Smash the enemy fortress before their horde reaches your line.</p>',false);
   on('#cont',()=>showMap());
   on('#new',()=>{if(run&&!confirmNew())return;UI._busy=uiSid;showCharSelect();},true);
   on('#arm',()=>showArmory());on('#chars',()=>showCharSelect(true));
@@ -1443,8 +1455,8 @@ function showMap(){
   const a=act(),pos=(run.floor-1)%6;
   let prog='<div class="prog">';for(let i=0;i<6;i++)prog+='<i class="'+(i<pos?'d':i===pos?'c':'')+'">'+(i===5?'👹':i<pos?'✓':'')+'</i>';prog+='</div>';
   const title=run.endless?'Endless · Floor '+run.floor:'Act '+(a+1)+': '+THEMES[a].name;
-  let h='<h2 class="out">'+title+'</h2>'+(run.endless?'':prog)+runChips()+'<p class="small" style="margin-top:6px">Choose your path</p><div class="list">';
-  for(const o of run.options){const n=NODES[o];h+='<div class="card r0" data-o="'+o+'"><div class="ic" style="background:'+n.col+'">'+n.i+'</div><div><b>'+n.n+'</b><span>'+n.d+'</span></div></div>';}
+  let h='<h2 class="out">'+title+'</h2>'+(run.endless?'':prog)+runChips()+'<p class="small" style="margin-top:6px">'+(run.sideFloor===run.floor?'Now choose your battle':'Choose your path')+'</p><div class="list">';
+  for(const o of run.options){const n=NODES[o],side=SIDE[o];h+='<div class="card '+(side?'r1':'r0')+'" data-o="'+o+'">'+(side?'<div class="tag">OPTIONAL STOP</div>':'')+'<div class="ic" style="background:'+n.col+'">'+n.i+'</div><div><b>'+n.n+'</b><span>'+n.d+(side?' Then you still fight this floor.':'')+'</span></div></div>';}
   h+='</div>';
   const cards=Object.keys(run.cards);
   if(cards.length)h+='<div class="stats">'+cards.map(k=>'<span class="chip">'+CARDS[k].i+' '+run.cards[k]+'</span>').join('')+'</div>';
@@ -1453,6 +1465,7 @@ function showMap(){
   on('.card',el=>enterNode(el.dataset.o));on('#menu',()=>showMenu());
 }
 function enterNode(o){
+  if(SIDE[o]&&run.sideFloor===run.floor){showMap();return;}
   run.node=o;save();
   if(o==='battle'||o==='elite'||o==='boss')startStage(o);
   else if(o==='shop')showShop();
@@ -1533,7 +1546,7 @@ function showShop(){
   on('.card[data-k]',el=>{const it=s.cards[+el.dataset.i];if(run.coins<it.p)return;run.coins-=it.p;it.sold=1;takeCard(it.k);save();showShop();});
   on('.card[data-r]',()=>{if(run.coins<s.relic.p)return;run.coins-=s.relic.p;s.relic.sold=1;takeRelic(s.relic.k);save();showShop();});
   on('#heal',()=>{if(run.coins<s.heal.p)return;run.coins-=s.heal.p;s.heal.sold=1;run.hp=Math.min(run.maxhp,run.hp+Math.round(run.maxhp*.4));save();showShop();});
-  on('#leave',()=>{run.shop=null;nextFloor();});
+  on('#leave',()=>{finishSide();});
 }
 function showRest(){
   gameState='rest';
@@ -1541,8 +1554,8 @@ function showRest(){
   let h='<h2 class="out">🔥 Campfire</h2>'+runChips()+'<div class="list"><div class="card r0" id="heal"><div class="ic">💤</div><div><b>Rest</b><span>Heal 45% max HP</span></div></div>'+
    '<div class="card r1 '+(owned.length?'':'dis')+'" id="train"><div class="ic">🏋️</div><div><b>Train</b><span>Level up a random owned card</span></div></div></div>';
   setUI(h,true);
-  on('#heal',()=>{run.hp=Math.min(run.maxhp,run.hp+Math.round(run.maxhp*.45));nextFloor();});
-  on('#train',()=>{const k=pick(owned);takeCard(k);setUI('<h2 class="out">Trained!</h2><div class="list">'+cardHTML(k).replace('class="card','class="card dis')+'</div><button class="btn g" id="go">Continue</button>',true);on('#go',()=>nextFloor());});
+  on('#heal',()=>{if(run.sideFloor===run.floor)return;run.hp=Math.min(run.maxhp,run.hp+Math.round(run.maxhp*.45));finishSide();});
+  on('#train',()=>{if(run.sideFloor===run.floor)return;const k=pick(owned);takeCard(k);run.sideFloor=run.floor-.5;setUI('<h2 class="out">Trained!</h2><div class="list">'+cardHTML(k).replace('class="card','class="card dis')+'</div><button class="btn g" id="go">Continue</button>',true);on('#go',()=>{run.sideFloor=null;finishSide();});});
 }
 function showTreasure(){
   gameState='treasure';
@@ -1550,8 +1563,8 @@ function showTreasure(){
   let h='<h2 class="out">🎁 Treasure</h2><p class="small">Take one relic</p><div class="list">'+run.treasure.map(k=>relicHTML(k)).join('')+'</div>';
   if(!run.treasure.length)h+='<p>The chest is empty… +60🪙</p><button class="btn g" id="go">Continue</button>';
   setUI(h,true);
-  on('.card',el=>{takeRelic(el.dataset.r);run.treasure=null;nextFloor();});
-  on('#go',()=>{run.coins+=60;run.treasure=null;nextFloor();});
+  on('.card',el=>{if(run.sideFloor===run.floor)return;takeRelic(el.dataset.r);finishSide();});
+  on('#go',()=>{if(run.sideFloor===run.floor)return;run.coins+=60;finishSide();});
 }
 function gemsFor(r){let g=Math.round((r.floor*2+r.elites*3+(r.bossGems||0))*(1+.15*r.asc)*(r.relics.includes('crown')?1.5:1));return g;}
 function showVictory(){
